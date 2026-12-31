@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS public.payment (
 CREATE INDEX IF NOT EXISTS ix_payment_receipt_no ON public.payment(receipt_no);
 CREATE INDEX IF NOT EXISTS ix_payment_student_id ON public.payment(student_id);
 CREATE INDEX IF NOT EXISTS ix_payment_fee_id ON public.payment(fee_id);
+CREATE INDEX IF NOT EXISTS ix_payment_recorded_by ON public.payment(recorded_by);
 
 ALTER TABLE public."user" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fee ENABLE ROW LEVEL SECURITY;
