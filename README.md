@@ -1,29 +1,36 @@
 # College Fee Management System
 
-A Flask + PostgreSQL college fee administration application with separate administrator and student access.
+A Flask + PostgreSQL college fee administration application with separate administrator, teacher and student access. The production database is Supabase PostgreSQL; Flask accesses it server-side using SQLAlchemy and psycopg.
 
 ## Included
-- Administrator login and student login
-- Admin-managed student accounts
+- Administrator, teacher and student login with role checks
+- Admin-managed student and teacher accounts
 - Fee assignment by student and academic year
 - Payment recording with balance validation
 - Unique receipt numbers and downloadable PDF receipts
 - Student fee summary and payment history
-- Administrative reports based on recorded database rows
-- CSRF protection, password hashing, role checks and secure session-cookie defaults
+- Administrative reports
+- CSRF protection, password hashing and secure session cookies
 - Privacy Policy and Terms and Conditions pages
-- Local SVG favicon
-- No demo accounts, fabricated transactions, fake reviews, fake counters or payment-gateway claims
 
-## Requirements
-- Python 3.10+
-- Aiven PostgreSQL project
-- VS Code or another Python editor
+## Supabase setup
+The Supabase project is **college-fee-management** in **ap-south-1**.
 
-## 1. Configure Aiven PostgreSQL
-In the Aiven Console, open your PostgreSQL service and copy its connection details. The production deployment uses the Aiven service host, port, database name and user configured in Vercel. Never share the database password in chat or commit it to GitHub.
+1. In Supabase, open Project Settings > Database > Connection string.
+2. Choose the **Session pooler** connection string for the Flask server and copy its password securely.
+3. In Vercel Project Settings > Environment Variables, set:
+   - `DATABASE_URL`: `postgresql+psycopg://...` using the Session pooler host/port and the URL-encoded database password.
+   - `SECRET_KEY`: a long, random secret that remains stable across deployments.
+   - `COOKIE_SECURE`: `true`
+   - `FLASK_DEBUG`: `false`
+4. Never use a Supabase service-role key in browser code. This app uses server-side PostgreSQL access; its database URL must remain server-only.
+5. Redeploy the Vercel project after setting variables.
 
-## 2. Set up Python
+The schema is tracked in `supabase/migrations/20261231000000_initial_college_fee_schema.sql` and `schema.sql`. The migration has been applied to the new Supabase project. It creates `user`, `fee` and `payment`, enables RLS and denies browser roles direct table/sequence access. Flask's server-side database connection handles application queries.
+
+## Local setup
+Python 3.10+ is required.
+
 Windows PowerShell:
 ```powershell
 py -m venv .venv
@@ -40,53 +47,32 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env`:
-- Set `SECRET_KEY` to a long random secret.
-- Set `DATABASE_URL` to the PostgreSQL connection URI copied from Aiven, using the current Aiven password.
-- Use the SQLAlchemy/psycopg format `postgresql+psycopg://avnadmin:URL_ENCODED_PASSWORD@YOUR_AIVEN_HOST:YOUR_AIVEN_PORT/defaultdb?sslmode=require`. Keep the host and port exactly as shown by your Aiven service.
-- Keep `COOKIE_SECURE=false` only for local HTTP development.
-
-If your database password contains special characters, URL-encode the password portion before placing it in the connection string.
-
-## 3. Create tables and administrator
-The application creates its tables during the protected first-admin setup. To create or synchronize the schema manually, run:
+Set the Supabase `DATABASE_URL` and a stable `SECRET_KEY` in `.env`, then run:
 ```bash
 flask --app app init-db
 flask --app app create-admin
-```
-Enter the administrator's name, email and a unique password when prompted. Admin passwords must be at least 12 characters.
-
-## 4. Run
-```bash
 flask --app app run
 ```
-Open http://127.0.0.1:5000
 
-The first login page is `/login`. Create student accounts from Admin > Students. Give each student their login email and a temporary password through a secure channel.
+Open http://127.0.0.1:5000. The first login page is `/login`. Create student accounts from Admin > Students.
 
-## How payment recording works
-This build records payments that the college has actually received through an offline or external payment process. It does not collect card/UPI credentials and does not claim to process online payments. An administrator records the payment method and optional transaction reference. The system generates a receipt from that record.
+## Database migration and existing data
+The new Supabase database is currently initialized with the application schema and contains no imported legacy rows. Existing Aiven data has not been deleted or overwritten. Before switching production traffic, export the old PostgreSQL data and import it into Supabase using a controlled backup/restore process, preserving IDs and relationships. Do not assume the schema migration copies existing records.
 
-## Before public launch
-This source package is not a live deployment. Do not publish it with sample `.env` values. Before launch:
-1. Deploy behind HTTPS and set `COOKIE_SECURE=true`.
-2. Set a strong production `SECRET_KEY` and production Aiven PostgreSQL credentials in the hosting provider's secret manager.
-3. Connect a domain you own, update DNS at your registrar and verify HTTPS.
-4. Replace the college identity/contact placeholders in the legal pages with approved institutional details and have the college review them.
-5. Add the final institution name/logo and update the receipt heading.
-6. Configure database backups, monitoring, access controls and a tested recovery process.
-7. Verify the deployed favicon at `/static/favicon.svg`.
+## Payment recording
+This application records payments the college has actually received through an offline or external payment process. It does not collect card/UPI credentials or claim to process online payments. Staff record the method and optional transaction reference; the system generates a receipt.
 
-## Important
-- Only authorized college personnel should create student accounts and record payments.
-- Use real student data only with institutional authorization.
-- The privacy and terms pages are starter templates, not legal advice or a substitute for institutional approval.
-- Do not use this system as the sole financial ledger until the college has tested and approved its reconciliation process.
-
-
-## Database connectivity check
-After deployment, open `/health/db` on the deployed site. A successful connection returns:
+## Health check
+After the Vercel environment variable is configured and the deployment is live, open `/health/db`. A successful connection returns:
 ```json
 {"status":"ok","database":"connected"}
 ```
-A 503 response means the configured database credentials, host, port, database, TLS settings or network access still need attention. The endpoint never exposes credentials.
+A 503 means the server-side database connection still needs attention. The endpoint never returns credentials.
+
+## Security and launch notes
+- Keep `DATABASE_URL` server-only. Do not prefix it with `NEXT_PUBLIC_` or expose it in templates/JavaScript.
+- Use a strong, stable `SECRET_KEY`; changing it invalidates existing sessions.
+- Keep `COOKIE_SECURE=true` on HTTPS deployments.
+- Only authorized college personnel should create accounts and record payments.
+- Configure Supabase backups and test restore/reconciliation before relying on this system as the college's sole financial ledger.
+- Replace legal-page placeholders with institution-approved details.
